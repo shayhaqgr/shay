@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta username="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+    h1 { text-align: center; margin-bottom: 20px; }
+    .form-container, .top-bar {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+      max-width: 900px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+    .form-container input, .form-container button, .top-bar input, .top-bar button {
+      padding: 10px;
+      margin: 5px;
+      font-size: 14px;
+    }
+    .form-container button, .top-bar button {
+      cursor: pointer;
+      border: none;
+      border-radius: 4px;
+    }
+    #addBtn { background: #27ae60; color: white; }
+    #updateBtn { background: #2980b9; color: white; display: none; }
+    #downloadBtn { background: #8e44ad; color: white; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    table th, table td {
+      padding: 12px;
+      border: 1px solid #ddd;
+      text-align: center;
+    }
+    table th { background: #3498db; color: white; }
+    .action-btn {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .delete-btn { background: #e74c3c; color: white; }
+    .edit-btn { background: #f39c12; color: white; }
+    .pay-btn.paid { background: #27ae60; color: white; }
+    .pay-btn.pending { background: #c0392b; color: white; }
+    .whatsapp-btn { background: #25d366; color: white; }
+    .show-btn { background: #8e44ad; color: white; }
+  </style>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { 
+      getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc 
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    // ✅ Replace with your Firebase config
+  const firebaseConfig = {
+  apiKey: "AIzaSyD9-oGfaYwKi6nageJXzzupZnL8ItNdrx4",
+  authDomain: "magicalsh.firebaseapp.com",
+  projectId: "magicalsh",
+  storageBucket: "magicalsh.firebasestorage.app",
+  messagingSenderId: "128996745355",
+  appId: "1:128996745355:web:9b4c5c48e849dc400f748e",
+  measurementId: "G-RVY2DQ43MV"
+};
+
+    // Init Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    document.addEventListener("DOMContentLoaded", () => {
+      const userId = document.getElementById("userId");
+      const userName = document.getElementById("userName");
+      const userContact = document.getElementById("userContact");
+      const userAmount = document.getElementById("userAmount");
+      const userDate = document.getElementById("userDate");
+      const userPassword = document.getElementById("userPassword");
+      const addBtn = document.getElementById("addBtn");
+      const updateBtn = document.getElementById("updateBtn");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const tableBody = document.querySelector("#userTable tbody");
+      const searchName = document.getElementById("searchName");
+      const searchAmount = document.getElementById("searchAmount");
+
+      let editId = null;
+      let users = [];
+
+      // Load users
+      async function loadUsers() {
+        users = [];
+        const querySnapshot = await getDocs(collection(db, "users"));
+        querySnapshot.forEach(docSnap => {
+          users.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        renderTable();
+      }
+
+      // Add user
+      addBtn.addEventListener("click", async () => {
+        if (!userId.value || !userName.value || !userContact.value || !userAmount.value || !userDate.value || !userPassword.value) {
+          alert("Please fill all fields");
+          return;
+        }
+        await addDoc(collection(db, "users"), {
+          customId: userId.value,
+          username: userName.value,
+          email:email.value,
+          contact: userContact.value,
+          amount: userAmount.value,
+          paymentDate: userDate.value,
+          password: userPassword.value,
+          status: "Pending",
+          isAdmin:'false'
+        });
+        clearForm();
+        loadUsers();
+      });
+
+      // Table actions
+      tableBody.addEventListener("click", async (e) => {
+        const target = e.target;
+        const rowIndex = target.closest("tr").rowIndex - 1;
+        const user = users[rowIndex];
+
+        if (target.classList.contains("delete-btn")) {
+          if (confirm("Delete this user?")) {
+            await deleteDoc(doc(db, "users", user.id));
+            loadUsers();
+          }
+        }
+
+        if (target.classList.contains("edit-btn")) {
+          editId = user.id;
+          userId.value = user.customId;
+          userName.value = user.username;
+          email.value = user.email;
+          userContact.value = user.contact;
+          userAmount.value = user.amount;
+          userDate.value = user.paymentDate;
+          userPassword.value = user.password;
+          addBtn.style.display = "none";
+          updateBtn.style.display = "inline-block";
+        }
+
+        if (target.classList.contains("pay-btn")) {
+          const newStatus = user.status === "Pending" ? "Paid" : "Pending";
+          if (confirm(`Change status to ${newStatus}?`)) {
+            await updateDoc(doc(db, "users", user.id), { status: newStatus });
+            loadUsers();
+          }
+        }
+
+        if (target.classList.contains("whatsapp-btn")) {
+          const message = `Hello ${user.username}, reminder to pay Rs. ${user.amount}. Payment Date: ${user.paymentDate}`;
+          const phone = user.contact.replace(/\D/g, "");
+          window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, "_blank");
+        }
+
+        if (target.classList.contains("show-btn")) {
+          const pwdSpan = target.previousElementSibling;
+          const isHidden = pwdSpan.getAttribute("data-hidden") === "true";
+          if (isHidden) {
+            pwdSpan.textContent = user.password;
+            pwdSpan.setAttribute("data-hidden", "false");
+            target.textContent = "Hide";
+          } else {
+            pwdSpan.textContent = "••••••";
+            pwdSpan.setAttribute("data-hidden", "true");
+            target.textContent = "Show";
+          }
+        }
+      });
+
+      // Update user
+      updateBtn.addEventListener("click", async () => {
+        if (editId) {
+          await updateDoc(doc(db, "users", editId), {
+            customId: userId.value,
+            username: userName.value,
+            contact: userContact.value,
+            email:email.value,
+            isAdmin: isAdmin.value,
+            amount: userAmount.value,
+            paymentDate: userDate.value,
+            password: userPassword.value
+          });
+          editId = null;
+          addBtn.style.display = "inline-block";
+          updateBtn.style.display = "none";
+          clearForm();
+          loadUsers();
+        }
+      });
+
+      // Render table
+      // Render table
+function renderTable() {
+  const filterName = searchName.value.toLowerCase();
+  const filterAmount = searchAmount.value.toLowerCase();
+  tableBody.innerHTML = "";
+
+  users
+    .filter(u => {
+      // 🚫 Skip admins
+      if (u.isAdmin === true || u.isAdmin === "true") return false;
+
+      // ✅ If search boxes are empty, show everything
+      const matchesName = !filterName || u.username.toLowerCase().includes(filterName);
+      const matchesAmount = !filterAmount || u.amount.toString().toLowerCase().includes(filterAmount);
+
+      return matchesName && matchesAmount;
+    })
+    .forEach(user => {
+      const row = tableBody.insertRow();
+      row.innerHTML = `
+        <td>${user.customId || ""}</td>
+        <td>${user.username}</td>
+        <td>${user.contact}</td>
+        <td>${user.amount}</td>
+        <td>${user.paymentDate}</td>
+        <td>
+          <span data-hidden="true">••••••</span>
+          <button class="action-btn show-btn">Show</button>
+        </td>
+        <td><button class="action-btn pay-btn ${user.status.toLowerCase()}">${user.status}</button></td>
+        <td>
+          <button class="action-btn edit-btn">Edit</button>
+          <button class="action-btn delete-btn">Delete</button>
+          <button class="action-btn whatsapp-btn">WhatsApp</button>
+        </td>
+      `;
+    });
+}
+      // Search filter
+      searchName.addEventListener("input", renderTable);
+      searchAmount.addEventListener("input", renderTable);
+
+      // Download CSV
+      downloadBtn.addEventListener("click", () => {
+        if (users.length === 0) return alert("No records!");
+        let csv = "ID,Name,Contact,Amount,Payment Date,Password,Status\n";
+        users.forEach(u => {
+          csv += `${u.customId},${u.username},${u.contact},${u.amount},${u.paymentDate},${u.password},${u.status},${u.email},${u.isAdmin}\n`;
+        });
+        const blob = new Blob([csv], { type: "text/csv" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        const now = new Date();
+        const fileName = now.toLocaleDateString('en-GB', { day:'2-digit', month:'short', year:'numeric' }).replace(/ /g,'-')+".csv";
+        link.download = fileName;
+        link.click();
+      });
+
+      function clearForm() {
+        userId.value = "";
+        userName.value = "";
+        userContact.value = "";
+        userAmount.value = "";
+        userDate.value = "";
+        userPassword.value = "";
+      }
+
+      loadUsers();
+    });
+  </script>
+</head>
+<body>
+  <h1>Admin Dashboard</h1>
+
+  <!-- Search + Download -->
+  <div class="top-bar">
+    <input type="text" id="searchName" placeholder="Search by Name">
+    <input type="text" id="searchAmount" placeholder="Search by Amount">
+    <button id="downloadBtn">Download Records</button>
+  </div>
+
+  <!-- User Form -->
+  <div class="form-container">
+    <input type="text" id="userId" placeholder="ID">
+    <input type="text" id="userName" placeholder="Name">
+    <input type="email" id="email" placeholder="Email">
+    <input type="text" id="userContact" placeholder="Contact (with country code)">
+    <input type="number" id="userAmount" placeholder="Amount">
+    <input type="date" id="userDate" placeholder="Payment Date">
+    <input type="password" id="userPassword" placeholder="Password">
+
+    <button id="addBtn">Add Client</button>
+    <button id="updateBtn">Update Client</button>
+  </div>
+
+  <!-- User Table -->
+  <table id="userTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        
+        <th>Contact</th>
+        <th>Amount</th>
+        <th>Payment Date</th>
+        <th>Password</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unified Login</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .login-container {
+      background: #fff;
+      padding: 30px;
+      border-radius: 10px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+      width: 350px;
+      text-align: center;
+    }
+    h2 { margin-bottom: 20px; color: #2c3e50; }
+    .input-group { margin-bottom: 15px; position: relative; }
+    input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    .toggle-password {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      cursor: pointer;
+      font-size: 14px;
+      color: #666;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+    .login-btn { background: #3498db; color: white; }
+    .login-btn:hover { background: #2980b9; }
+    .forgot-btn {
+      background: transparent;
+      color: #2980b9;
+      font-size: 14px;
+      text-decoration: underline;
+    }
+    p#errorMsg { color: red; margin: 10px 0 0 0; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="login-container">
+    <h2>Login</h2>
+    <div class="input-group">
+      <input type="email" id="loginEmail" placeholder="Enter Email">
+    </div>
+    <div class="input-group">
+      <input type="password" id="loginPassword" placeholder="Enter Password">
+      <span id="togglePassword" class="toggle-password">👁️</span>
+    </div>
+    <button id="loginBtn" class="login-btn">Login</button>
+    <button id="forgotBtn" class="forgot-btn">Forgot Password?</button>
+    <p id="errorMsg"></p>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+    import { 
+      getAuth, 
+      signInWithEmailAndPassword, 
+      sendPasswordResetEmail 
+    } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+    // ================= ADMIN FIREBASE CONFIG =================
+    const adminConfig = {
+      apiKey: "AIzaSyC4lM6N5o0sq2A3Bu20MjtYs2SAkVdL-CI",
+      authDomain: "billing-portal-2d63c.firebaseapp.com",
+      projectId: "billing-portal-2d63c",
+      storageBucket: "billing-portal-2d63c.appspot.com",
+      messagingSenderId: "801588973579",
+      appId: "1:801588973579:web:0ea61f015fee76328f370e",
+      measurementId: "G-G2DH6DZYRC"
+    };
+    const adminApp = initializeApp(adminConfig, "adminApp");
+    const adminAuth = getAuth(adminApp);
+
+    // ================= CLIENT FIREBASE CONFIG =================
+    const clientConfig = {
+      apiKey: "AIzaSyD9-oGfaYwKi6nageJXzzupZnL8ItNdrx4",
+      authDomain: "magicalsh.firebaseapp.com",
+      projectId: "magicalsh",
+      storageBucket: "magicalsh.firebasestorage.app",
+      messagingSenderId: "128996745355",
+      appId: "1:128996745355:web:9b4c5c48e849dc400f748e",
+      measurementId: "G-RVY2DQ43MV"
+    };
+    const clientApp = firebase.initializeApp(clientConfig, "clientApp");
+    const clientDB = firebase.firestore(clientApp);
+
+    // ================= DOM ELEMENTS =================
+    const loginBtn = document.getElementById("loginBtn");
+    const errorMsg = document.getElementById("errorMsg");
+    const togglePassword = document.getElementById("togglePassword");
+    const passwordInput = document.getElementById("loginPassword");
+    const forgotBtn = document.getElementById("forgotBtn");
+
+    // Toggle password visibility
+    togglePassword.addEventListener("click", () => {
+      const type = passwordInput.type === "password" ? "text" : "password";
+      passwordInput.type = type;
+      togglePassword.textContent = type === "password" ? "👁️" : "🔒";
+    });
+
+    // ================= LOGIN FUNCTION =================
+    loginBtn.addEventListener("click", async () => {
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = passwordInput.value.trim();
+
+      if (!email || !password) {
+        errorMsg.textContent = "Please enter Email and Password";
+        return;
+      }
+
+      try {
+        // ---------- ADMIN LOGIN ----------
+        if (email === "magicalsh3838@gmail.com") {
+          const userCredential = await signInWithEmailAndPassword(adminAuth, email, password);
+          const user = userCredential.user;
+
+          if (!user.emailVerified) {
+            errorMsg.textContent = "Please verify your admin email before logging in.";
+            return;
+          }
+          alert("Welcome Admin!");
+          window.location.href = "firestoredashboard.html";
+          return;
+        }
+
+        // ---------- CLIENT LOGIN ----------
+        const querySnapshot = await clientDB.collection("users").where("email", "==", email).get();
+
+        if (querySnapshot.empty) {
+          errorMsg.textContent = "No user found with this email";
+          return;
+        }
+
+        let userData;
+        querySnapshot.forEach(doc => userData = doc.data());
+
+        if (userData.password === password) {
+          alert("Welcome Client: " + (userData.username || email));
+          window.location.href = "firestoreclientdashboard.html";
+        } else {
+          errorMsg.textContent = "Incorrect password!";
+        }
+
+      } catch (err) {
+        errorMsg.textContent = "Login failed: " + err.message;
+      }
+    });
+
+    // ================= FORGOT PASSWORD =================
+    forgotBtn.addEventListener("click", async () => {
+      const email = prompt("Enter your email to reset password:");
+      if (!email) return;
+
+      try {
+        await sendPasswordResetEmail(adminAuth, email);
+        alert("Password reset email sent. Check your inbox!");
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+  </script>
+</body>
+</html>
